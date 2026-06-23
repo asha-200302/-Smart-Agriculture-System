@@ -1,0 +1,86 @@
+#define BLYNK_TEMPLATE_ID "TMPL35j_VKk7k"
+#define BLYNK_TEMPLATE_NAME "Smart Agriculture Irrigation"
+#define BLYNK_AUTH_TOKEN "YTrdnT1qRNdicTBRJjmmokIYczZMriN7"
+
+#include <WiFi.h>
+#include <BlynkSimpleEsp32.h>
+
+char ssid[] = "vivo";
+char pass[] = "Siva9676";
+
+#define SOIL_PIN 32
+#define RELAY_PIN 25
+
+BlynkTimer timer;
+
+// Relay Logic (REVERSED)
+#define RELAY_ON HIGH
+#define RELAY_OFF LOW
+
+bool pumpState = false;
+
+// Manual Pump Control
+BLYNK_WRITE(V1)
+{
+  int value = param.asInt();
+
+  if (value == 1)
+  {
+    digitalWrite(RELAY_PIN, RELAY_ON);
+    pumpState = true;
+    Serial.println("MANUAL PUMP ON");
+  }
+  else
+  {
+    digitalWrite(RELAY_PIN, RELAY_OFF);
+    pumpState = false;
+    Serial.println("MANUAL PUMP OFF");
+  }
+}
+
+// Soil Monitoring
+void sendSoilData()
+{
+  int moisture = analogRead(SOIL_PIN);
+
+  Serial.print("Soil Value: ");
+  Serial.println(moisture);
+
+  Blynk.virtualWrite(V5, moisture);
+
+  // AUTO MODE
+  if (moisture > 2000) // Dry Soil
+  {
+    digitalWrite(RELAY_PIN, RELAY_ON);
+    pumpState = true;
+    Serial.println("AUTO: PUMP ON");
+  }
+  else // Wet Soil
+  {
+    digitalWrite(RELAY_PIN, RELAY_OFF);
+    pumpState = false;
+    Serial.println("AUTO: PUMP OFF");
+  }
+
+  Blynk.virtualWrite(V1, pumpState);
+}
+
+void setup()
+{
+  Serial.begin(115200);
+
+  pinMode(RELAY_PIN, OUTPUT);
+  digitalWrite(RELAY_PIN, RELAY_OFF);
+
+  Blynk.begin(BLYNK_AUTH_TOKEN, ssid, pass);
+
+  timer.setInterval(2000L, sendSoilData);
+
+  Serial.println("Smart Agriculture Started");
+}
+
+void loop()
+{
+  Blynk.run();
+  timer.run();
+}
